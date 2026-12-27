@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Red Zone Club</title>
+<link rel="manifest" href="manifest.json">
+<style>
+/* ====== عدّل هذين السطرين بمعلومات مشروعك في Firebase قبل النشر ====== */
+</style>
+<script>
+  // ========= إعدادات المشروع: عدّلها بمعلومات Firebase الخاصة بك =========
+  const FB_API_KEY = "AIzaSyCNpKPfDRPW3VpP-x7yf_e-JOIMS5rgoco";
+  const FB_DB_URL   = "https://redzone-955ac-default-rtdb.firebaseio.com";
+  const EMAIL_DOMAIN = "@cust.redzone-club.app"; // لاحقة وهمية لتحويل رقم الهاتف إلى بريد لتسجيل الدخول
+</script>
+<style>
+  :root{
+    --bg:#0B1020; --card:#0F1626; --card2:#141b2e; --line:#1b2236;
+    --red:#E5192D; --red2:#B3122A; --txt:#F2F5FB; --mut:#8B93A7; --green:#22C55E; --amber:#F59E0B;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light){ :root{ --bg:#0B1020; } } /* نبقي الطابع الداكن دائماً لتطابق هوية الصالة */
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;}
+  body{
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .wrap{max-width:460px;margin:0 auto;padding:18px 16px 40px;}
+  .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 20px;direction:ltr;}
+  .brand b{color:#FF3349;font-size:22px;font-weight:700;letter-spacing:.5px;}
+  .brand span{font-size:13px;color:var(--mut);font-weight:600;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px;}
+  .muted{color:var(--mut);font-size:13px;line-height:1.7;}
+  h2{font-size:15px;margin:0 0 8px;font-weight:700;}
+  label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px;}
+  input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);font-size:15px;}
+  input:focus{outline:2px solid var(--red);}
+  .btn{display:block;width:100%;padding:13px;border-radius:12px;border:0;background:var(--red);
+    color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin:10px 0 0;}
+  .btn.alt{background:transparent;border:1px solid var(--line);color:var(--txt);}
+  .btn.ghost{background:transparent;color:var(--mut);text-decoration:underline;padding:6px;font-weight:500;font-size:13px;}
+  .btn.sm{padding:9px;font-size:13px;}
+  .row2{display:flex;gap:8px;}
+  .row2>.btn{flex:1;}
+  .err{color:#FF6B7A;font-size:12.5px;min-height:16px;margin:4px 0 0;}
+  .pts-card{border-radius:16px;padding:16px;background:linear-gradient(135deg,var(--red),var(--red2));margin:0 0 14px;}
+  .pts-num{font-size:30px;font-weight:700;line-height:1.1;}
+  .pts-sub{font-size:12px;opacity:.85;}
+  .barwrap{height:7px;background:#ffffff33;border-radius:4px;margin:10px 0 6px;}
+  .bar{height:7px;background:#fff;border-radius:4px;transition:width .6s;}
+  .line{display:flex;justify-content:space-between;align-items:center;margin:6px 0;font-size:13.5px;}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-left:6px;}
+  .chip{display:inline-block;padding:7px 12px;border-radius:10px;border:1px solid var(--line);
+    font-size:13px;cursor:pointer;margin:0 0 6px 6px;color:var(--txt);background:transparent;}
+  .chip.on{border-color:var(--red);background:#E5192D22;}
+  .hidden{display:none !important;}
+  .center{text-align:center;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;}
+  .topbar .name{font-size:14px;color:var(--mut);}
+  .quote{font-size:13.5px;line-height:1.8;border-right:3px solid var(--red);padding-right:10px;}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1b2236;color:#fff;
+    padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:50;box-shadow:0 6px 20px #0008;max-width:90vw;text-align:center;}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;
+    animation:sp .7s linear infinite;vertical-align:-2px;margin-left:6px;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><b>RED ZONE</b><span>CLUB</span></div>
+
+  <!-- ===================== تسجيل الدخول ===================== -->
+  <div id="sc-login" class="card">
+    <h2>تسجيل الدخول</h2>
+    <p class="muted">أهلاً بك في عالم اللعب والمتعة</p>
+    <label>رقم الهاتف</label>
+    <input id="li-phone" inputmode="numeric" placeholder="09xxxxxxxx">
+    <label>الرمز السري (6 أرقام)</label>
+    <input id="li-pin" inputmode="numeric" type="password" maxlength="6" placeholder="••••••">
+    <div class="err" id="li-err"></div>
+    <button class="btn" id="li-go">تسجيل الدخول</button>
+    <button class="btn alt" onclick="go('signup')">إنشاء حساب زبون جديد</button>
+  </div>
+
+  <!-- ===================== إنشاء حساب ===================== -->
+  <div id="sc-signup" class="card hidden">
+    <h2>إنشاء حساب جديد</h2>
+    <p class="muted">انضم إلينا واحصل على نقاط ترحيب عند أول زيارة لك للصالة</p>
+    <label>اسمك</label>
+    <input id="su-name" placeholder="الاسم">
+    <label>رقم الهاتف</label>
+    <input id="su-phone" inputmode="numeric" placeholder="09xxxxxxxx">
+    <label>اختر رمزاً سرياً من 6 أرقام</label>
+    <input id="su-pin" inputmode="numeric" type="password" maxlength="6" placeholder="••••••">
+    <div class="err" id="su-err"></div>
+    <button class="btn" id="su-go">إنشاء الحساب</button>
+    <button class="btn ghost" onclick="go('login')">لديك حساب؟ سجّل الدخول</button>
+  </div>
+
+  <!-- ===================== الرئيسية ===================== -->
+  <div id="sc-home" class="hidden">
+    <div class="topbar">
+      <div id="hi" style="font-weight:700;font-size:16px;"></div>
+      <div class="name" id="activeNote"></div>
+    </div>
+
+    <div class="pts-card">
+      <div class="pts-sub">نقاطي</div>
+      <div class="pts-num"><span id="ptsNum">0</span> <span style="font-size:13px;font-weight:400;">/ 1000</span></div>
+      <div class="barwrap"><div class="bar" id="ptsBar" style="width:0%"></div></div>
+      <div class="pts-sub" id="ptsLeft"></div>
+    </div>
+
+    <div class="card" id="sessCard" style="display:none">
+      <h2>جلستي الآن</h2>
+      <div id="sessBody"></div>
+      <p class="muted">الحساب والوقت تقريبيان حتى الفاتورة النهائية.</p>
+    </div>
+
+    <div class="card">
+      <div class="line"><span><span class="dot" style="background:var(--green)"></span>الصالة الآن</span><span id="freeTxt">—</span></div>
+    </div>
+
+    <div class="card">
+      <h2>احجز جهازاً</h2>
+      <div style="margin:4px 0 8px">
+        <span class="chip on" id="w-now" onclick="setWhen('now')">الآن</span>
+        <span class="chip" id="w-30m" onclick="setWhen('30m')">بعد 30 دقيقة</span>
+        <span class="chip" id="w-1h" onclick="setWhen('1h')">بعد ساعة</span>
+      </div>
+      <button class="btn" id="bookBtn" onclick="sendBooking()">أرسل طلب الحجز</button>
+      <div id="bookStatus" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card" id="quoteCard"><div class="quote" id="quoteTxt"></div></div>
+
+    <div class="card">
+      <h2>ثبّت الصفحة على هاتفك</h2>
+      <p class="muted" id="installHint">من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» لفتح الصفحة بضغطة واحدة في كل مرة.</p>
+      <button class="btn alt hidden" id="installBtn">تثبيت الآن</button>
+    </div>
+
+    <button class="btn ghost" onclick="logout()">تسجيل الخروج</button>
+  </div>
+
+  <div class="card hidden" id="offlineCard">
+    <p class="muted center">تعذّر الاتصال. تحقق من الإنترنت وأعد المحاولة.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* ============================================================
+   صفحة الزبون — Red Zone Club
+   تخاطب Firebase مباشرة عبر REST (بلا حزمة SDK وبلا خادم):
+   - تسجيل الدخول/الحساب عبر Firebase Authentication (Identity Toolkit REST)
+   - البيانات عبر Realtime Database REST
+   جميع الصلاحيات محكومة بقواعد firebase-rules.json في مشروع الصالة.
+   ============================================================ */
+
+const LS = { tok:'rz_tok', ref:'rz_ref', exp:'rz_exp', phone:'rz_phone', name:'rz_name', pts:'rz_pts' };
+let idToken=null, refreshToken=null, tokExp=0, myPhone=null, myName='';
+let bookWhen='now';
+
+const QUOTES = [
+  "كل مباراة فرصة جديدة، والفوز يبدأ بقرار الحضور.",
+  "اللعب مع الأصدقاء يصنع أجمل الذكريات، فتعال وصنع ذكرى جديدة.",
+  "البطل لا يستسلم، يعيد المحاولة حتى يفوز.",
+  "قريباً نقاطك تكفي لساعة مجانية، استمر في التقدم.",
+  "وقت المتعة هو أفضل استراحة لك، تستحقها."
+];
+
+function $(id){ return document.getElementById(id); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hidden');
+  clearTimeout(toast._h); toast._h=setTimeout(()=>t.classList.add('hidden'),3200); }
+function go(scr){
+  ['login','signup'].forEach(s=>$('sc-'+s).classList.toggle('hidden', s!==scr));
+}
+function digitsOnly(s){ return (s||'').replace(/[^0-9]/g,''); }
+function validPhone(s){ const d=digitsOnly(s); return d.length>=8 && d.length<=15 ? d : null; }
+function validPin(s){ return /^[0-9]{6}$/.test(s||''); }
+function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+
+/* ---------------- Firebase Auth REST (Identity Toolkit) ---------------- */
+async function authCall(path, body){
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${path}?key=${FB_API_KEY}`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j?.error?.message || 'auth_error');
+  return j;
+}
+async function signUp(phone, pin){
+  return authCall('signUp', { email: phone+EMAIL_DOMAIN, password: pin, returnSecureToken: true });
+}
+async function signIn(phone, pin){
+  return authCall('signInWithPassword', { email: phone+EMAIL_DOMAIN, password: pin, returnSecureToken: true });
+}
+async function refreshIdToken(){
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_API_KEY}`, {
+    method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
+  });
+  const j = await r.json();
+  if(!r.ok) throw new Error('refresh_failed');
+  idToken = j.id_token; refreshToken = j.refresh_token; tokExp = Date.now() + (parseInt(j.expires_in||'3600')*1000);
+  localStorage.setItem(LS.tok, idToken); localStorage.setItem(LS.ref, refreshToken); localStorage.setItem(LS.exp, String(tokExp));
+}
+async function ensureToken(){
+  if (!refreshToken) throw new Error('no_session');
+  if (Date.now() > tokExp - 60000) await refreshIdToken();
+  return idToken;
+}
+function saveSession(j, phone, name){
+  idToken=j.idToken||j.id_token; refreshToken=j.refreshToken||j.refresh_token;
+  tokExp = Date.now() + (parseInt(j.expiresIn||j.expires_in||'3600')*1000);
+  myPhone=phone; myName=name;
+  localStorage.setItem(LS.tok, idToken); localStorage.setItem(LS.ref, refreshToken);
+  localStorage.setItem(LS.exp, String(tokExp)); localStorage.setItem(LS.phone, phone); localStorage.setItem(LS.name, name);
+}
+function clearSession(){
+  idToken=refreshToken=null; myPhone=null;
+  [LS.tok,LS.ref,LS.exp,LS.phone,LS.name,LS.pts].forEach(k=>localStorage.removeItem(k));
+}
+
+/* ---------------- Realtime Database REST ---------------- */
+async function dbGet(path, auth=true){
+  const url = `${FB_DB_URL}/${path}.json` + (auth ? `?auth=${await ensureToken()}` : '');
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('db_get_'+r.status);
+  return r.json();
+}
+async function dbPut(path, value){
+  const url = `${FB_DB_URL}/${path}.json?auth=${await ensureToken()}`;
+  const r = await fetch(url, { method:'PUT', body: JSON.stringify(value) });
+  if (!r.ok) throw new Error('db_put_'+r.status);
+  return r.json();
+}
+async function dbPatch(path, value){
+  const url = `${FB_DB_URL}/${path}.json?auth=${await ensureToken()}`;
+  const r = await fetch(url, { method:'PATCH', body: JSON.stringify(value) });
+  if (!r.ok) throw new Error('db_patch_'+r.status);
+  return r.json();
+}
+
+/* ---------------- تسجيل الدخول / إنشاء حساب ---------------- */
+$('li-go').onclick = async ()=>{
+  const phone = validPhone($('li-phone').value);
+  const pin = $('li-pin').value.trim();
+  $('li-err').textContent='';
+  if (!phone){ $('li-err').textContent='أدخل رقم هاتف صحيحاً'; return; }
+  if (!validPin(pin)){ $('li-err').textContent='الرمز السري 6 أرقام'; return; }
+  $('li-go').disabled=true; $('li-go').textContent='جارٍ الدخول…';
+  try{
+    const j = await signIn(phone, pin);
+    saveSession(j, phone, localStorage.getItem(LS.name)||'');
+    await loadProfileAndHome(true);
+  }catch(e){
+    $('li-err').textContent = /INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(e.message)
+      ? 'رقم الهاتف أو الرمز السري غير صحيح' : 'تعذّر الاتصال، حاول مرة أخرى';
+  }finally{ $('li-go').disabled=false; $('li-go').textContent='تسجيل الدخول'; }
+};
+
+$('su-go').onclick = async ()=>{
+  const name = ($('su-name').value||'').trim();
+  const phone = validPhone($('su-phone').value);
+  const pin = $('su-pin').value.trim();
+  $('su-err').textContent='';
+  if (!name){ $('su-err').textContent='اكتب اسمك'; return; }
+  if (!phone){ $('su-err').textContent='أدخل رقم هاتف صحيحاً'; return; }
+  if (!validPin(pin)){ $('su-err').textContent='الرمز السري 6 أرقام'; return; }
+  $('su-go').disabled=true; $('su-go').textContent='جارٍ الإنشاء…';
+  try{
+    const j = await signUp(phone, pin);
+    saveSession(j, phone, name);
+    // إنشاء سجل الزبون (uid = حسابه في Firebase Authentication)
+    await dbPut(`customers/${phone}`, { uid: j.localId, name, pts: 0, active: false, t: Date.now() });
+    localStorage.setItem(LS.pts, '0');
+    await loadProfileAndHome(true);
+    toast('تم إنشاء حسابك، أهلاً بك!');
+  }catch(e){
+    $('su-err').textContent = /EMAIL_EXISTS/.test(e.message)
+      ? 'هذا الرقم مسجَّل مسبقاً، سجّل الدخول بدلاً من ذلك' : 'تعذّر إنشاء الحساب، حاول مرة أخرى';
+  }finally{ $('su-go').disabled=false; $('su-go').textContent='إنشاء الحساب'; }
+};
+
+function logout(){ clearSession(); go('login'); $('sc-home').classList.add('hidden'); }
+
+/* ---------------- الشاشة الرئيسية ---------------- */
+async function loadProfileAndHome(first){
+  try{
+    const c = await dbGet(`customers/${myPhone}`);
+    if (c){
+      myName = c.name || myName;
+      const pts = c.pts || 0;
+      const prevPts = parseInt(localStorage.getItem(LS.pts)||'0', 10);
+      if (!first && pts > prevPts){
+        toast(`+${pts-prevPts} نقطة — شكراً لزيارتنا!`);
+      }
+      localStorage.setItem(LS.pts, String(pts));
+      renderPts(pts);
+      $('activeNote').textContent = c.active ? '' : 'بانتظار تفعيل الموظف لحسابك عند أول زيارة';
+    }
+  }catch(e){ /* تجاهل فشل التحديث الصامت */ }
+
+  $('hi').textContent = `أهلاً، ${myName||''}`;
+  go(null); $('sc-login').classList.add('hidden'); $('sc-signup').classList.add('hidden');
+  $('sc-home').classList.remove('hidden');
+
+  rotateQuote();
+  refreshFree();
+  refreshSession();
+  refreshBookingStatus();
+}
+
+function renderPts(pts){
+  $('ptsNum').textContent = fmt(pts);
+  $('ptsBar').style.width = Math.min(100, pts/10) + '%';
+  $('ptsLeft').textContent = pts>=1000 ? 'مبروك! ساعتك المجانية جاهزة' : `باقي ${1000-pts} نقطة لساعة مجانية`;
+}
+function rotateQuote(){ $('quoteTxt').textContent = QUOTES[Math.floor(Math.random()*QUOTES.length)]; }
+
+async function refreshFree(){
+  try{
+    const r = await fetch(`${FB_DB_URL}/public/free.json`); // عقدة عامة: لا تحتاج تسجيل دخول
+    const n = await r.json();
+    $('freeTxt').textContent = (n==null ? '—' : `${n} جهاز فارغ`);
+  }catch(e){ $('freeTxt').textContent='—'; }
+}
+
+async function refreshSession(){
+  try{
+    const s = await dbGet(`sessions/${myPhone}`);
+    if (!s){ $('sessCard').style.display='none'; return; }
+    $('sessCard').style.display='block';
+    const drinks = s.drinks ? Object.values(s.drinks) : [];
+    let drTotal=0, drHtml='';
+    drinks.forEach(d=>{ drTotal += (d.p||0)*(d.q||0); drHtml += `<div class="line"><span>${d.n} × ${d.q}</span><span class="muted">${fmt((d.p||0)*(d.q||0))}</span></div>`; });
+    let timeTxt='';
+    if (s.mode === 'timed'){
+      const elapsed = Math.floor((Date.now()-s.start)/1000);
+      const remain = Math.max(0, Math.round((s.mins||0)*60 - elapsed));
+      timeTxt = `<div class="line"><span>الوقت المتبقي (تقريبي)</span><span style="font-weight:700;color:var(--amber)">${hms(remain)}</span></div>`;
+    } else {
+      const elapsed = Math.floor((Date.now()-s.start)/1000);
+      timeTxt = `<div class="line"><span>مضى من وقتك (تقريبي)</span><span style="font-weight:700">${hms(elapsed)}</span></div>`;
+    }
+    $('sessBody').innerHTML = `<div class="line"><span>جهاز ${s.dev}</span><span class="muted"></span></div>` + timeTxt + drHtml +
+      `<div class="line" style="border-top:1px solid var(--line);padding-top:6px"><span>المشروبات</span><span>${fmt(drTotal)}</span></div>`;
+  }catch(e){ $('sessCard').style.display='none'; }
+}
+function hms(s){ s=Math.max(0,s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), c=Math.floor(s%60);
+  return (h>0? h+':':'') + String(m).padStart(2,'0')+':'+String(c).padStart(2,'0'); }
+
+/* ---------------- الحجز ---------------- */
+function setWhen(w){ bookWhen=w; ['now','30m','1h'].forEach(k=>$('w-'+k).classList.toggle('on', k===w)); }
+let bookBusy=false;
+let lastBookingId = localStorage.getItem('rz_last_booking') || null;
+async function sendBooking(){
+  if (bookBusy) return; bookBusy=true;
+  $('bookBtn').disabled=true;
+  try{
+    const id = 'b'+Date.now()+'_'+Math.floor(Math.random()*9000+1000);
+    await dbPut(`bookings/${id}`, { ph: myPhone, name: myName, when: bookWhen, t: Date.now(), st:'wait' });
+    lastBookingId = id; localStorage.setItem('rz_last_booking', id);
+    renderBookingStatus({ st:'wait', when: bookWhen });
+    toast('تم إرسال طلب الحجز');
+  }catch(e){ $('bookStatus').textContent='تعذّر إرسال الطلب، حاول مرة أخرى.'; }
+  finally{ bookBusy=false; $('bookBtn').disabled=false; }
+}
+function renderBookingStatus(b){
+  const w = b.when==='now'?'الآن':(b.when==='30m'?'بعد 30 دقيقة':'بعد ساعة');
+  const map = { wait:'⏳ بانتظار تأكيد الصالة', ok:'✅ تم تأكيد حجزك، نحن بانتظارك', no:'❌ تعذّر الحجز الآن، جرّب موعداً آخر' };
+  $('bookStatus').textContent = `${map[b.st]||''} · ${w}`;
+}
+async function refreshBookingStatus(){
+  if (!lastBookingId) return;
+  try{
+    const b = await dbGet(`bookings/${lastBookingId}`);
+    if (b) renderBookingStatus(b); else { lastBookingId=null; localStorage.removeItem('rz_last_booking'); $('bookStatus').textContent=''; }
+  }catch(e){ /* تجاهل */ }
+}
+
+/* ---------------- التثبيت كتطبيق ---------------- */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault(); deferredPrompt=e;
+  $('installBtn').classList.remove('hidden');
+  $('installHint').textContent='اضغط الزر أدناه لتثبيت الصفحة على هاتفك.';
+});
+$('installBtn').onclick = async ()=>{
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null;
+  $('installBtn').classList.add('hidden');
+};
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+
+/* ---------------- بدء التشغيل ---------------- */
+(async function init(){
+  refreshToken = localStorage.getItem(LS.ref);
+  myPhone = localStorage.getItem(LS.phone);
+  myName = localStorage.getItem(LS.name) || '';
+  tokExp = parseInt(localStorage.getItem(LS.exp)||'0', 10);
+  idToken = localStorage.getItem(LS.tok);
+  if (refreshToken && myPhone){
+    try{ await ensureToken(); await loadProfileAndHome(false); }
+    catch(e){ clearSession(); go('login'); }
+  } else go('login');
+
+  // تحديث خفيف كل 20 ثانية لنقاطي وجلستي والأجهزة الفارغة (طالما الصفحة مفتوحة ومسجَّلة الدخول)
+  setInterval(()=>{ if (myPhone && refreshToken){ loadProfileAndHome(false); } }, 20000);
+})();
+</script>
+</body>
+</html>
