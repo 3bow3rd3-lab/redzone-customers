@@ -8,6 +8,20 @@
 <link rel="manifest" href="manifest.json">
 <style>
 /* ====== عدّل هذين السطرين بمعلومات مشروعك في Firebase قبل النشر ====== */
+  /* التصميم الحديث */
+  body{background:radial-gradient(90% 45% at 50% 0,#E5192D38,transparent 70%),var(--bg);background-attachment:fixed}
+  .brand{flex-direction:column;gap:6px}
+  .brand img{width:124px;height:124px;border-radius:32px;border:1px solid #E5192D66;box-shadow:0 14px 44px #E5192D55}
+  .brand b{font-size:25px;letter-spacing:3px}
+  .card{background:linear-gradient(160deg,#151e36e6,#0d1322e6);border-color:#ffffff14;border-radius:22px;padding:20px;box-shadow:0 14px 34px #0007}
+  input{padding:14px;border-radius:14px;border-color:#ffffff1a;background:#0a0f1e}
+  input:focus{outline:0;border-color:var(--red);box-shadow:0 0 0 4px #E5192D33}
+  .btn{border-radius:14px;padding:14px;background:linear-gradient(135deg,#FF2D46,#A80F27);box-shadow:0 8px 22px #E5192D44;transition:transform .15s}
+  .btn:active{transform:scale(.97)}
+  .btn.alt,.btn.ghost{background:transparent;box-shadow:none}
+  .pts-card{border-radius:22px;padding:20px;box-shadow:0 16px 38px #E5192D55}
+  .pts-num{font-size:40px}
+  .chip{border-radius:999px;padding:9px 16px}
 </style>
 <script>
   // ========= إعدادات المشروع: عدّلها بمعلومات Firebase الخاصة بك =========
@@ -71,7 +85,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><b>RED ZONE</b><span>CLUB</span></div>
+  <div class="brand"><img src="logo.jpg" alt="Red Zone Club"><b>RED ZONE</b><span>CLUB · PLAYSTATION GAMING</span></div>
 
   <!-- ===================== تسجيل الدخول ===================== -->
   <div id="sc-login" class="card">
