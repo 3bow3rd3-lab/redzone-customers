@@ -142,9 +142,7 @@
     <div class="card">
       <h2>احجز جهازاً</h2>
       <div style="margin:4px 0 8px">
-        <span class="chip on" id="w-now" onclick="setWhen('now')">الآن</span>
-        <span class="chip" id="w-30m" onclick="setWhen('30m')">بعد 30 دقيقة</span>
-        <span class="chip" id="w-1h" onclick="setWhen('1h')">بعد ساعة</span>
+        <input type="datetime-local" id="bookAt">
       </div>
       <button class="btn" id="bookBtn" onclick="sendBooking()">أرسل طلب الحجز</button>
       <div id="bookStatus" class="muted" style="margin-top:8px"></div>
@@ -309,6 +307,7 @@ function logout(){ clearSession(); go('login'); $('sc-home').classList.add('hidd
 async function loadProfileAndHome(first){
   try{
     const c = await dbGet(`customers/${myPhone}`);
+    if (!c){ logout(); toast('هذا الحساب محذوف، راجع الصالة'); return; }
     if (c){
       myName = c.name || myName;
       const pts = c.pts || 0;
@@ -376,6 +375,9 @@ function setWhen(w){ bookWhen=w; ['now','30m','1h'].forEach(k=>$('w-'+k).classLi
 let bookBusy=false;
 let lastBookingId = localStorage.getItem('rz_last_booking') || null;
 async function sendBooking(){
+  const at = $('bookAt').value;
+  if (!at || new Date(at) < Date.now() - 60000){ $('bookStatus').textContent='اختر يوماً ووقتاً قادماً'; return; }
+  bookWhen = at.replace('T',' ');
   if (bookBusy) return; bookBusy=true;
   $('bookBtn').disabled=true;
   try{
@@ -388,7 +390,7 @@ async function sendBooking(){
   finally{ bookBusy=false; $('bookBtn').disabled=false; }
 }
 function renderBookingStatus(b){
-  const w = b.when==='now'?'الآن':(b.when==='30m'?'بعد 30 دقيقة':'بعد ساعة');
+  const w = b.when==='now'?'الآن':(b.when==='30m'?'بعد 30 دقيقة':(b.when==='1h'?'بعد ساعة':b.when));
   const map = { wait:'⏳ بانتظار تأكيد الصالة', ok:'✅ تم تأكيد حجزك، نحن بانتظارك', no:'❌ تعذّر الحجز الآن، جرّب موعداً آخر' };
   $('bookStatus').textContent = `${map[b.st]||''} · ${w}`;
 }
@@ -429,7 +431,24 @@ if ('serviceWorker' in navigator){
   } else go('login');
 
   // تحديث خفيف كل 20 ثانية لنقاطي وجلستي والأجهزة الفارغة (طالما الصفحة مفتوحة ومسجَّلة الدخول)
-  setInterval(()=>{ if (myPhone && refreshToken){ loadProfileAndHome(false); } }, 20000);
+  /* تحديث لحظي: بث مباشر من Firebase */
+let streams = [], streamKey = '';
+async function live(){
+  if (!myPhone || !refreshToken){ streams.forEach(s=>s.close()); streams=[]; streamKey=''; return; }
+  try{ await ensureToken(); }catch(e){ return; }
+  const key = [myPhone, lastBookingId, idToken].join();
+  if (key === streamKey) return;
+  streamKey = key; streams.forEach(s=>s.close());
+  const watch = (path, fn) => {
+    const s = new EventSource(`${FB_DB_URL}/${path}.json?auth=${idToken}`);
+    s.addEventListener('put', fn); s.addEventListener('patch', fn); return s;
+  };
+  streams = [watch(`customers/${myPhone}`, ()=>loadProfileAndHome(false)),
+    watch(`sessions/${myPhone}`, refreshSession), watch('public/free', refreshFree)];
+  if (lastBookingId) streams.push(watch(`bookings/${lastBookingId}`, refreshBookingStatus));
+}
+setInterval(live, 1000);
+setInterval(()=>{ if (myPhone && refreshToken){ loadProfileAndHome(false); } }, 20000);
 })();
 </script>
 </body>
