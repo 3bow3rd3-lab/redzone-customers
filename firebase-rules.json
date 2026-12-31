@@ -13,15 +13,39 @@
         ".write": "auth != null && root.child('users').child(auth.uid).exists()",
         ".validate": "newData.isString() && newData.val().matches(/^[01]{0,40}$/)"
       },
-      "open": { ".validate": "newData.isString() && newData.val().length <= 20" },
-      "close": { ".validate": "newData.isString() && newData.val().length <= 20" },
-      "reward": { ".validate": "newData.isString() && newData.val().length <= 60" },
-      "offer": { ".validate": "newData.isString() && newData.val().length <= 200" },
-      "menu": { ".validate": "newData.isString() && newData.val().length <= 4000" },
-      "goal": { ".validate": "newData.isNumber() && newData.val() > 0" },
+      "open": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "close": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "reward": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "offer": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "menu": {
+        ".validate": "newData.isString() && newData.val().length <= 4000"
+      },
+      "goal": {
+        ".validate": "newData.isNumber() && newData.val() > 0"
+      },
       "free": {
         ".write": "auth != null && root.child('users').child(auth.uid).exists()",
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 40"
+      },
+      "wa": {
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      },
+      "map": {
+        ".validate": "newData.isString() && newData.val().length <= 300"
+      },
+      "top": {
+        ".validate": "newData.isString() && newData.val().length <= 1000"
+      },
+      "maint": {
+        ".validate": "newData.isString() && newData.val().matches(/^[01]{0,40}$/)"
       }
     },
     "loginmap": {
@@ -290,7 +314,7 @@
     "slots": {
       ".read": "auth != null",
       "$k": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (newData.exists() && (!data.exists() || data.val() < now - 72000000)))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (newData.exists() && (!data.exists() || data.val() < now - 72000000)) || (!newData.exists() && root.child('slotu').child($k).val() === auth.uid))",
         ".validate": "newData.isNumber() && newData.val() <= now + 600000 && $k.matches(/^[0-9]{1,2}_[0-9]{4}$/)"
       }
     },
@@ -322,7 +346,9 @@
         "pts": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (root.child('users').child(auth.uid).exists() || (!data.exists() && newData.val() === 0) || (data.exists() && newData.val() === data.val()))"
         },
-        "ref": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/) && newData.val() !== $ph && (root.child('users').child(auth.uid).exists() || !data.parent().exists() || newData.val() === data.val())" },
+        "ref": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/) && newData.val() !== $ph && (root.child('users').child(auth.uid).exists() || !data.parent().exists() || newData.val() === data.val())"
+        },
         "active": {
           ".validate": "newData.isBoolean() && (root.child('users').child(auth.uid).exists() || (!data.exists() && newData.val() === false) || (data.exists() && newData.val() === data.val()))"
         },
@@ -331,6 +357,13 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "show": {
+          ".write": "auth != null && root.child('customers').child($ph).child('uid').val() === auth.uid",
+          ".validate": "newData.isBoolean()"
+        },
+        "earned": {
+          ".validate": "newData.isNumber() && (root.child('users').child(auth.uid).exists() || (!data.exists() && newData.val() === 0) || newData.val() === data.val())"
         }
       }
     },
@@ -338,7 +371,7 @@
       ".read": "auth != null && root.child('users').child(auth.uid).exists()",
       "$id": {
         ".read": "auth != null && (root.child('users').child(auth.uid).exists() || !data.exists() || root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid) || (!newData.exists() && root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid))",
         ".validate": "$id.length <= 40 && newData.hasChildren(['ph','name','when','t','st'])",
         "ph": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/)"
@@ -353,7 +386,7 @@
           ".validate": "newData.isNumber()"
         },
         "st": {
-          ".validate": "newData.val() === 'wait' || (root.child('users').child(auth.uid).exists() && (newData.val() === 'ok' || newData.val() === 'no'))"
+          ".validate": "newData.val() === 'wait' || (root.child('users').child(auth.uid).exists() && (newData.val() === 'ok' || newData.val() === 'no' || newData.val() === 'in' || newData.val() === 'late'))"
         },
         "$other": {
           ".validate": "false"
@@ -379,6 +412,12 @@
         "$id": {
           ".validate": "newData.hasChildren(['cost']) && newData.child('cost').isNumber() && newData.child('cost').val() >= 0"
         }
+      }
+    },
+    "slotu": {
+      "$k": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!newData.exists() && data.val() === auth.uid) || (newData.val() === auth.uid && (!root.child('slots').child($k).exists() || root.child('slots').child($k).val() < now - 72000000)))",
+        ".validate": "newData.isString()"
       }
     }
   }

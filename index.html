@@ -132,6 +132,9 @@
         <div class="pts-sub">ادعُ صديقك: يكتب رقمك عند التسجيل فتكسب نقاطاً بعد تفعيل حسابه</div>
     </div>
 
+    <div id="contact" style="display:flex;gap:8px;margin-bottom:12px">
+      <a id="waBtn" class="btn alt" style="display:none;flex:1;text-align:center;text-decoration:none" target="_blank" rel="noopener">💬 واتساب</a>
+      <a id="mapBtn" class="btn alt" style="display:none;flex:1;text-align:center;text-decoration:none" target="_blank" rel="noopener">📍 موقع الصالة</a></div>
     <div class="card" id="offerCard" style="display:none;border-color:var(--red)"><h2>🔥 عرض اليوم</h2><div id="offerTxt"></div></div>
     <div class="card" id="tourCard" style="display:none"><h2>🏆 البطولة</h2><div id="tourTxt"></div>
       <button class="btn" id="tourBtn" type="button" onclick="joinTour()" style="margin-top:8px">سجّلني</button></div>
@@ -142,12 +145,16 @@
     </div>
 
     <div class="card">
-      <div class="line"><span><span class="dot" style="background:var(--green)"></span>الصالة الآن</span><span id="freeTxt">—</span></div>
+      <div class="line"><span><span class="dot" id="shopDot" style="background:var(--green)"></span><span id="shopState">الصالة الآن</span></span><span id="freeTxt">—</span></div>
       <div class="line"><span>أوقات الدوام</span><span id="hoursTxt">—</span></div>
       <div id="devList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
     </div>
 
-    <div class="card">
+    <button class="btn" type="button" onclick="openBook()" style="width:100%;margin-bottom:8px">📅 احجز جهازاً</button>
+    <div id="mainBook" class="muted" style="text-align:center;margin-bottom:12px"></div>
+    <div id="bookPage" style="display:none;position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:16px">
+    <div class="card" style="max-width:520px;margin:0 auto">
+      <button class="btn alt" type="button" onclick="history.back()" style="margin-bottom:12px">→ رجوع</button>
       <h2>احجز جهازاً</h2>
       <div style="margin:4px 0 8px">
         <p class="muted">اختر الجهاز من القائمة ثم وقت الوصول</p>
@@ -158,10 +165,13 @@
       </div>
       <button class="btn" id="bookBtn" onclick="sendBooking()">أرسل طلب الحجز</button>
       <div id="bookStatus" class="muted" style="margin-top:8px"></div>
-    </div>
+        <button class="btn alt" type="button" id="cancelBtn" onclick="cancelBooking()" style="display:none;margin-top:8px">إلغاء الحجز</button>
+    </div></div>
 
-    <div class="card"><h2>المشروبات</h2><div id="menuList" class="muted">—</div></div>
+    <details class="card"><summary class="btn alt" style="list-style:none;text-align:center;cursor:pointer">☕ المشروبات ▾</summary><div id="menuList" class="muted" style="margin-top:10px">—</div></details>
     <div class="card"><h2>سجل نقاطي</h2><div id="histList" class="muted">لا يوجد سجل بعد</div></div>
+    <div class="card"><h2>🏅 المتصدرون</h2><div id="topList" class="muted">—</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="showMe" style="width:auto" onchange="setShow(this.checked)"> أظهر اسمي ونقاطي للجميع</label></div>
     <div class="card" id="quoteCard"><div class="quote" id="quoteTxt"></div></div>
 
     <div class="card" id="installCard">
@@ -391,24 +401,88 @@ async function joinTour(){
   try{ await dbPut(`tourp/${myPhone}`, { tid: tour.id, name: myName, paid: false }); toast('تم تسجيلك'); refreshTour(); }
   catch(e){ toast('تعذّر التسجيل، راجع الصالة'); }
 }
+var openMin = null, closeMin = null;
+// يقبل 16:00 وكذلك القيم القديمة مثل 4:00pm
+function toMin(v){
+  const m = /^\s*(\d{1,2}):(\d{2})\s*(am|pm)?\s*$/i.exec(v || ''); if (!m) return null;
+  let h = +m[1]; if (m[3]) h = h % 12 + (m[3].toLowerCase()==='pm' ? 12 : 0);
+  return h < 24 && +m[2] < 60 ? h*60 + +m[2] : null;
+}
+// الإغلاق قد يكون بعد منتصف الليل
+function inHours(t){
+  if (openMin===null || closeMin===null || openMin===closeMin) return true;
+  return openMin < closeMin ? (t>=openMin && t<closeMin) : (t>=openMin || t<closeMin);
+}
+const t12 = m => `${Math.floor(m/60)%12 || 12}:${String(m%60).padStart(2,'0')} ${m<720 ? 'ص' : 'م'}`;
+function showShop(){
+  if (openMin===null || closeMin===null) return;
+  const d = new Date(), open = inHours(d.getHours()*60 + d.getMinutes());
+  $('shopState').textContent = open ? 'الصالة مفتوحة الآن' : 'الصالة مغلقة الآن';
+  $('shopDot').style.background = open ? 'var(--green)' : 'var(--red)';
+  $('hoursTxt').textContent = `من ${t12(openMin)} إلى ${t12(closeMin)}`;
+  $('freeTxt').style.display = open ? '' : 'none';
+}
+setInterval(showShop, 30000);
+async function setShow(v){
+  try{ await dbPut(`customers/${myPhone}/show`, v); toast(v ? 'سيظهر اسمك في اللوحة' : 'أُخفي اسمك'); }
+  catch(e){ $('showMe').checked = !v; toast('تعذّر الحفظ'); }
+}
+async function cancelBooking(){
+  if (!lastBookingId || !confirm('إلغاء الحجز؟')) return;
+  try{
+    const b = await dbGet(`bookings/${lastBookingId}`);
+    const m = /^(\d\d):(\d\d) #(\d+)$/.exec((b && b.when) || '');
+    const send = async body => (await fetch(`${FB_DB_URL}/.json?auth=${await ensureToken()}`, { method:'PATCH', body: JSON.stringify(body) })).ok;
+    const del = { [`bookings/${lastBookingId}`]: null };
+    const full = m ? { ...del, [`slots/${m[3]}_${m[1]}${m[2]}`]: null, [`slotu/${m[3]}_${m[1]}${m[2]}`]: null } : del;
+    if (!(await send(full)) && !(await send(del))) throw new Error();
+    lastBookingId = null; localStorage.removeItem('rz_last_booking');
+    $('bookStatus').textContent = 'أُلغي الحجز'; $('cancelBtn').style.display = 'none';
+  }catch(e){ toast('تعذّر الإلغاء، راجع الصالة'); }
+}
+function notifyStatus(b){
+  const key = `${lastBookingId}:${b.st}`;
+  if (localStorage.getItem('rz_bst') === key) return;
+  localStorage.setItem('rz_bst', key);
+  const msg = { ok:'✅ قُبل حجزك', no:'❌ رُفض حجزك', late:'⌛ انتهى حجزك لتأخر الوصول' }[b.st];
+  if (!msg) return;
+  toast(msg); if (navigator.vibrate) navigator.vibrate([200,100,200]);
+  if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'icon-192.png'}));
+}
+function openBook(){ $('bookPage').style.display='block'; history.pushState({book:1}, ''); refreshExtra(); }
+window.addEventListener('popstate', ()=>{ $('bookPage').style.display='none'; });
+new MutationObserver(()=>{ $('mainBook').textContent = $('bookStatus').textContent; }).observe($('bookStatus'), { childList:true, characterData:true, subtree:true });
+var maint = '';
 async function refreshFree(){
   try{
     const p = await (await fetch(`${FB_DB_URL}/public.json`)).json() || {};
     $('freeTxt').textContent = (p.free==null ? '—' : `${p.free} جهاز فارغ`);
     $('hoursTxt').textContent = p.open && p.close ? `من ${p.open} إلى ${p.close}` : '—';
+    const wa = String(p.wa || '').replace(/\D/g,'').replace(/^0(?=9)/,'963');
+    $('waBtn').style.display = wa ? '' : 'none'; if (wa) $('waBtn').href = `https://wa.me/${wa}`;
+    const map = /^https:\/\//.test(p.map || '') ? p.map : '';
+    $('mapBtn').style.display = map ? '' : 'none'; if (map) $('mapBtn').href = map;
+    let top = []; try{ top = JSON.parse(p.top || '[]'); }catch(e){}
+    $('topList').innerHTML = top.map((t,i)=>`<div class="line"><span>${i+1}. ${esc(t.n)}</span><span>${fmt(t.p|0)} نقطة</span></div>`).join('') || '—';
+    if (myPhone && idToken) dbGet(`customers/${myPhone}`).then(c=>{ $('showMe').checked = !!(c && c.show); }).catch(()=>{});
+    openMin = toMin(p.open); closeMin = toMin(p.close); showShop();
     goal = p.goal || 1000; reward = p.reward || 'ساعة مجانية'; renderPts(lastPts);
     const devs = [...(p.devs || '')];
+    maint = p.maint || '';
+    devs.forEach((d,i)=>{ if (maint[i]==='1') devs[i]='m'; });
+    if (devs.length) $('freeTxt').textContent = `${devs.filter(d=>d==='0').length} جهاز فارغ`;
+    const stName = d => d==='m' ? 'صيانة' : (d==='1' ? 'مشغول' : 'فارغ');
     $('offerCard').style.display = p.offer ? 'block' : 'none'; $('offerTxt').textContent = p.offer || '';
     let menu = []; try{ menu = JSON.parse(p.menu || '[]'); }catch(e){}
-    $('menuList').innerHTML = menu.map(m=>`<div class="line"><span>${esc(m.n)}</span><span>${fmt(m.p)} ل.س${m.pts ? ` · +${m.pts|0} نقطة` : ''}</span></div>`).join('') || '—';
+    $('menuList').innerHTML = menu.map(m=>`<div class="line"><span>${esc(m.n)}</span><span>${fmt(m.p)} ل.س</span></div>`).join('') || '—';
     if (wanted && devs[wanted-1]==='0'){
       const msg = `جهاز ${wanted} صار فارغاً`; wanted = 0; toast(msg);
       if (navigator.vibrate) navigator.vibrate([300,150,300]);
       if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'icon-192.png'}));
     }
-    $('devList').innerHTML = devs.map((d,i)=>`<span class="chip" style="border-color:${d==='1'?'var(--red)':'var(--green)'}">جهاز ${i+1}: ${d==='1'?'مشغول':'فارغ'}</span>`).join('');
+    $('devList').innerHTML = devs.map((d,i)=>`<span class="chip" style="border-color:${d==='m'?'var(--amber)':d==='1'?'var(--red)':'var(--green)'}">${d==='m'?'🛠 ':''}جهاز ${i+1}: ${stName(d)}</span>`).join('');
     const sel = $('bookDev'), keep = sel.value;
-    sel.innerHTML = devs.map((d,i)=>`<option value="${i+1}">جهاز ${i+1} (${d==='1'?'مشغول الآن':'فارغ الآن'})</option>`).join('');
+    sel.innerHTML = devs.map((d,i)=>`<option value="${i+1}" ${d==='m'?'disabled':''}>جهاز ${i+1} (${d==='m'?'في الصيانة':stName(d)+' الآن'})</option>`).join('');
     if (keep) sel.value = keep;
   }catch(e){ $('freeTxt').textContent='—'; }
 }
@@ -422,7 +496,7 @@ async function refreshSession(){
     let drTotal=0, drHtml='';
     drinks.forEach(d=>{ drTotal += (d.p||0)*(d.q||0); drHtml += `<div class="line"><span>${d.n} × ${d.q}</span><span class="muted">${fmt((d.p||0)*(d.q||0))}</span></div>`; });
     let timeTxt='';
-    if (s.mode === 'timed'){
+    if (s.type === 'timed'){
       const elapsed = Math.floor((Date.now()-s.start)/1000);
       const remain = Math.max(0, Math.round((s.mins||0)*60 - elapsed));
       timeTxt = `<div class="line"><span>الوقت المتبقي (تقريبي)</span><span style="font-weight:700;color:var(--amber)">${hms(remain)}</span></div>`;
@@ -445,18 +519,24 @@ async function sendBooking(){
   const at = $('bookAt').value;
   const dev = $('bookDev').value;
   if (!at || !dev){ $('bookStatus').textContent='اختر الجهاز ووقت الوصول'; return; }
+  if (maint[dev-1]==='1'){ $('bookStatus').textContent='هذا الجهاز في الصيانة، اختر غيره'; return; }
+  if (!inHours(toMin(at))){ $('bookStatus').textContent=`الوقت خارج الدوام، اختر بين ${t12(openMin)} و${t12(closeMin)}`; return; }
+  if (bookBusy) return;
+  if (window.Notification && Notification.permission==='default') Notification.requestPermission();
   bookWhen = `${at} #${dev}`;
-  await refreshExtra();
+  bookBusy=true; $('bookBtn').disabled=true; $('bookStatus').textContent='⏳ جارٍ الإرسال…';
+  const free = ()=>{ bookBusy=false; $('bookBtn').disabled=false; };
+  // لا ننتظر أكثر من 4 ثوانٍ لقائمة المواعيد المحجوزة
+  await Promise.race([refreshExtra(), new Promise(r=>setTimeout(r,4000))]);
   const mins = +at.slice(0,2)*60 + +at.slice(3);
   const busy = taken.some(s=>s.d===+dev && Math.min(Math.abs(s.m-mins), 1440-Math.abs(s.m-mins)) < 60);
-  if (busy){ $('bookStatus').textContent='الجهاز محجوز قرب هذا الوقت، اختر وقتاً أو جهازاً آخر'; return; }
-  if (bookBusy) return; bookBusy=true;
-  $('bookBtn').disabled=true;
+  if (busy){ $('bookStatus').textContent='الجهاز محجوز قرب هذا الوقت، اختر وقتاً أو جهازاً آخر'; free(); return; }
   try{
     const id = 'b'+Date.now()+'_'+Math.floor(Math.random()*9000+1000);
     // كتابة واحدة: إما يُحفظ الموعد والطلب معاً أو لا يُحفظ شيء
-    const r = await fetch(`${FB_DB_URL}/.json?auth=${await ensureToken()}`, { method:'PATCH', body: JSON.stringify({
+    const r = await fetch(`${FB_DB_URL}/.json?auth=${await ensureToken()}`, { method:'PATCH', signal: AbortSignal.timeout(20000), body: JSON.stringify({
       [`slots/${+dev}_${at.replace(':','')}`]: { '.sv':'timestamp' },
+      [`slotu/${+dev}_${at.replace(':','')}`]: JSON.parse(atob(idToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).user_id,
       [`bookings/${id}`]: { ph: myPhone, name: myName, when: bookWhen, t: Date.now(), st:'wait' }
     }) });
     if (!r.ok) throw new Error(r.status);
@@ -468,14 +548,16 @@ async function sendBooking(){
 }
 function renderBookingStatus(b){
   const w = b.when==='now'?'الآن':(b.when==='30m'?'بعد 30 دقيقة':(b.when==='1h'?'بعد ساعة':b.when.replace('#','· جهاز ')));
-  const map = { wait:'⏳ بانتظار تأكيد الصالة', ok:'✅ تم تأكيد حجزك، نحن بانتظارك', no:'❌ تعذّر الحجز الآن، جرّب موعداً آخر' };
+  const map = { wait:'⏳ بانتظار تأكيد الصالة', ok:'✅ تم تأكيد حجزك، نحن بانتظارك', no:'❌ تعذّر الحجز الآن، جرّب موعداً آخر', in:'🎮 أهلاً بك، استمتع', late:'⌛ انتهى الحجز لتأخرك أكثر من ربع ساعة' };
+  $('cancelBtn').style.display = (b.st==='wait' || b.st==='ok') ? '' : 'none';
+  notifyStatus(b);
   $('bookStatus').textContent = `${map[b.st]||''} · ${w}`;
 }
 async function refreshBookingStatus(){
   if (!lastBookingId) return;
   try{
     const b = await dbGet(`bookings/${lastBookingId}`);
-    if (b) renderBookingStatus(b); else { lastBookingId=null; localStorage.removeItem('rz_last_booking'); $('bookStatus').textContent=''; }
+    if (b) renderBookingStatus(b); else { lastBookingId=null; localStorage.removeItem('rz_last_booking'); $('bookStatus').textContent=''; $('cancelBtn').style.display='none'; }
   }catch(e){ /* تجاهل */ }
 }
 
@@ -524,9 +606,10 @@ async function live(){
     s.addEventListener('put', fn); s.addEventListener('patch', fn); return s;
   };
   streams = [watch(`customers/${myPhone}`, ()=>loadProfileAndHome(false)),
-    watch(`sessions/${myPhone}`, refreshSession), watch('public', refreshFree), watch('slots', refreshExtra), watch('tour', refreshTour), watch(`tourp/${myPhone}`, refreshTour), watch(`history/${myPhone}`, refreshExtra)];
-  if (lastBookingId) streams.push(watch(`bookings/${lastBookingId}`, refreshBookingStatus));
+    watch(`sessions/${myPhone}`, refreshSession), watch('public', refreshFree)];
 }
+// الباقي يُحدَّث دورياً حتى لا تنشغل كل الاتصالات ويعلق زر الحجز
+setInterval(()=>{ if (myPhone && refreshToken && !document.hidden){ refreshBookingStatus(); refreshExtra(); refreshTour(); } }, 8000);
 setInterval(live, 1000);
 setInterval(()=>{ if (myPhone && refreshToken){ loadProfileAndHome(false); } }, 20000);
 })();
