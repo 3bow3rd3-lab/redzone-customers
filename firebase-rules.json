@@ -419,6 +419,13 @@
         ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!newData.exists() && data.val() === auth.uid) || (newData.val() === auth.uid && (!root.child('slots').child($k).exists() || root.child('slots').child($k).val() < now - 72000000)))",
         ".validate": "newData.isString()"
       }
+    },
+    "awards": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$id": {
+        ".write": "auth != null && root.child('users').child(auth.uid).exists()",
+        ".validate": "newData.hasChildren(['ph','n','off'])"
+      }
     }
   }
 }
