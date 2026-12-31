@@ -450,17 +450,20 @@ async function sendBooking(){
   const mins = +at.slice(0,2)*60 + +at.slice(3);
   const busy = taken.some(s=>s.d===+dev && Math.min(Math.abs(s.m-mins), 1440-Math.abs(s.m-mins)) < 60);
   if (busy){ $('bookStatus').textContent='الجهاز محجوز قرب هذا الوقت، اختر وقتاً أو جهازاً آخر'; return; }
-  try{ await dbPut(`slots/${+dev}_${at.replace(':','')}`, Date.now()); }
-  catch(e){ $('bookStatus').textContent='تعذّر حجز هذا الوقت، ربما سبقك غيرك'; return; }
   if (bookBusy) return; bookBusy=true;
   $('bookBtn').disabled=true;
   try{
     const id = 'b'+Date.now()+'_'+Math.floor(Math.random()*9000+1000);
-    await dbPut(`bookings/${id}`, { ph: myPhone, name: myName, when: bookWhen, t: Date.now(), st:'wait' });
+    // كتابة واحدة: إما يُحفظ الموعد والطلب معاً أو لا يُحفظ شيء
+    const r = await fetch(`${FB_DB_URL}/.json?auth=${await ensureToken()}`, { method:'PATCH', body: JSON.stringify({
+      [`slots/${+dev}_${at.replace(':','')}`]: { '.sv':'timestamp' },
+      [`bookings/${id}`]: { ph: myPhone, name: myName, when: bookWhen, t: Date.now(), st:'wait' }
+    }) });
+    if (!r.ok) throw new Error(r.status);
     lastBookingId = id; localStorage.setItem('rz_last_booking', id);
     renderBookingStatus({ st:'wait', when: bookWhen });
     toast('تم إرسال طلب الحجز');
-  }catch(e){ $('bookStatus').textContent='تعذّر إرسال الطلب، حاول مرة أخرى.'; }
+  }catch(e){ $('bookStatus').textContent=`تعذّر إرسال الطلب (رمز ${e.message})، راجع الصالة.`; }
   finally{ bookBusy=false; $('bookBtn').disabled=false; }
 }
 function renderBookingStatus(b){
