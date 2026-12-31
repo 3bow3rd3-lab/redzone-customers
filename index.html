@@ -583,10 +583,12 @@ async function refreshBookingStatus(){
 /* ---------------- التثبيت كتطبيق ---------------- */
 let deferredPrompt=null;
 const hideInstall = ()=>{ $('installCard').style.display='none'; };
-if (matchMedia('(display-mode: standalone)').matches || navigator.standalone || localStorage.getItem('rz_installed')) hideInstall();
-window.addEventListener('appinstalled', ()=>{ localStorage.setItem('rz_installed','1'); hideInstall(); });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) hideInstall();
+localStorage.removeItem('rz_installed');
+window.addEventListener('appinstalled', hideInstall);
 window.addEventListener('beforeinstallprompt', (e)=>{
   e.preventDefault(); deferredPrompt=e;
+  $('installCard').style.display='';
   $('installBtn').classList.remove('hidden');
   $('installHint').textContent='اضغط الزر أدناه لتثبيت الصفحة على هاتفك.';
 });
