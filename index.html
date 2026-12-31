@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0B1020">
 <title>Red Zone Club</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="rz-192.png">
+<link rel="apple-touch-icon" href="rz-192.png">
 <style>
 /* ====== عدّل هذين السطرين بمعلومات مشروعك في Firebase قبل النشر ====== */
   /* التصميم الحديث */
@@ -81,6 +83,20 @@
   .spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;
     animation:sp .7s linear infinite;vertical-align:-2px;margin-left:6px;}
   @keyframes sp{to{transform:rotate(360deg)}}
+  /* الشكل 2027 */
+  #shopBox{background:#0f2620;border:1px solid #1f6b52;border-radius:22px;padding:14px;text-align:center;margin-bottom:14px}
+  #shopBox.closed{background:#2a1018;border-color:#7a2233}
+  #shopBox .st{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px}
+  #shopBox .dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 5px #ffffff14;margin:0}
+  #shopBox .hrs{font-size:14px;color:#b9c6d3;margin-top:4px}
+  .sec{font-size:18px;margin:16px 4px 10px}
+  #devList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .dev{background:linear-gradient(160deg,#151e36,#0d1322);border-radius:22px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:6px;border-bottom:4px solid currentColor}
+  .dev b{color:#f4f6fb;font-size:16px}
+  .dev span{font-size:13px;border:1px solid currentColor;border-radius:99px;padding:2px 14px}
+  .dev.free{color:#34d399}.dev.busy{color:#ff5266}.dev.fix{color:#fbbf24}
+  details.card{padding:8px}
+  details.card summary{border:0}
 </style>
 </head>
 <body>
@@ -124,6 +140,11 @@
       <div class="name" id="activeNote"></div>
     </div>
 
+    <div id="shopBox">
+      <div class="st"><span class="dot" id="shopDot"></span><b id="shopState">الصالة</b></div>
+      <div class="hrs" id="hoursTxt">—</div>
+      <span id="freeTxt" hidden></span>
+    </div>
     <div class="pts-card">
       <div class="pts-sub">نقاطي</div>
       <div class="pts-num"><span id="ptsNum">0</span> <span style="font-size:13px;font-weight:400;">/ <span id="goalNum">1000</span></span></div>
@@ -144,11 +165,8 @@
       <p class="muted">الحساب والوقت تقريبيان حتى الفاتورة النهائية.</p>
     </div>
 
-    <div class="card">
-      <div class="line"><span><span class="dot" id="shopDot" style="background:var(--green)"></span><span id="shopState">الصالة الآن</span></span><span id="freeTxt">—</span></div>
-      <div class="line"><span>أوقات الدوام</span><span id="hoursTxt">—</span></div>
-      <div id="devList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
-    </div>
+    <h2 class="sec">الأجهزة</h2>
+    <div id="devList"></div>
 
     <button class="btn" type="button" onclick="openBook()" style="width:100%;margin-bottom:8px">📅 احجز جهازاً</button>
     <div id="mainBook" class="muted" style="text-align:center;margin-bottom:12px"></div>
@@ -419,8 +437,8 @@ function showShop(){
   const d = new Date(), open = inHours(d.getHours()*60 + d.getMinutes());
   $('shopState').textContent = open ? 'الصالة مفتوحة الآن' : 'الصالة مغلقة الآن';
   $('shopDot').style.background = open ? 'var(--green)' : 'var(--red)';
+  $('shopBox').classList.toggle('closed', !open);
   $('hoursTxt').textContent = `من ${t12(openMin)} إلى ${t12(closeMin)}`;
-  $('freeTxt').style.display = open ? '' : 'none';
 }
 setInterval(showShop, 30000);
 async function setShow(v){
@@ -447,12 +465,13 @@ function notifyStatus(b){
   const msg = { ok:'✅ قُبل حجزك', no:'❌ رُفض حجزك', late:'⌛ انتهى حجزك لتأخر الوصول' }[b.st];
   if (!msg) return;
   toast(msg); if (navigator.vibrate) navigator.vibrate([200,100,200]);
-  if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'icon-192.png'}));
+  if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'rz-192.png'}));
 }
 function openBook(){ $('bookPage').style.display='block'; history.pushState({book:1}, ''); refreshExtra(); }
 window.addEventListener('popstate', ()=>{ $('bookPage').style.display='none'; });
 new MutationObserver(()=>{ $('mainBook').textContent = $('bookStatus').textContent; }).observe($('bookStatus'), { childList:true, characterData:true, subtree:true });
 var maint = '';
+const PAD = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5l-1 5a2.5 2.5 0 0 1-4.3 1L15 16H9l-1.7 2a2.5 2.5 0 0 1-4.3-1l-1-5a5 5 0 0 1 5-5Z"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/></svg>';
 async function refreshFree(){
   try{
     const p = await (await fetch(`${FB_DB_URL}/public.json`)).json() || {};
@@ -478,9 +497,9 @@ async function refreshFree(){
     if (wanted && devs[wanted-1]==='0'){
       const msg = `جهاز ${wanted} صار فارغاً`; wanted = 0; toast(msg);
       if (navigator.vibrate) navigator.vibrate([300,150,300]);
-      if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'icon-192.png'}));
+      if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'rz-192.png'}));
     }
-    $('devList').innerHTML = devs.map((d,i)=>`<span class="chip" style="border-color:${d==='m'?'var(--amber)':d==='1'?'var(--red)':'var(--green)'}">${d==='m'?'🛠 ':''}جهاز ${i+1}: ${stName(d)}</span>`).join('');
+    $('devList').innerHTML = devs.map((d,i)=>`<div class="dev ${d==='m'?'fix':d==='1'?'busy':'free'}">${PAD}<b>جهاز ${i+1}</b><span>${stName(d)}</span></div>`).join('');
     const sel = $('bookDev'), keep = sel.value;
     sel.innerHTML = devs.map((d,i)=>`<option value="${i+1}" ${d==='m'?'disabled':''}>جهاز ${i+1} (${d==='m'?'في الصيانة':stName(d)+' الآن'})</option>`).join('');
     if (keep) sel.value = keep;
