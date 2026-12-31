@@ -352,6 +352,7 @@ async function loadProfileAndHome(first){
     const c = await dbGet(`customers/${myPhone}`);
     if (!c){ logout(); toast('هذا الحساب محذوف، راجع الصالة'); return; }
     if (c){
+      loadHistory(); setTimeout(loadHistory, 2500);
       myName = c.name || myName;
       const pts = c.pts || 0;
       const prevPts = parseInt(localStorage.getItem(LS.pts)||'0', 10);
@@ -393,10 +394,15 @@ function watchDev(){
   toast(`سننبهك عند فراغ جهاز ${d} ما دامت الصفحة مفتوحة`); refreshFree();
 }
 async function refreshExtra(){
+  loadHistory();
   try{
     const all = await dbGet('slots') || {};
     taken = Object.entries(all).filter(([k,t])=>Date.now()-t < 72000000).map(([k])=>{ const [d,h]=k.split('_'); return { d:+d, m:+h.slice(0,2)*60 + +h.slice(2), txt:`${h.slice(0,2)}:${h.slice(2)}` }; });
     $('slotsTxt').textContent = taken.length ? 'محجوز: ' + taken.map(s=>`جهاز ${s.d} الساعة ${s.txt}`).join('، ') : '';
+  }catch(e){ /* تجاهل */ }
+}
+async function loadHistory(){
+  try{
     const h = Object.values(await dbGet(`history/${myPhone}`) || {}).sort((a,b)=>b.t-a.t).slice(0,15);
     if (h.length) $('histList').innerHTML = h.map(x=>`<div class="line"><span>${esc(x.r)} · ${new Date(x.t).toLocaleDateString('en-GB')}</span><span dir="ltr">${x.d>0?'+':''}${x.d|0}</span></div>`).join('');
   }catch(e){ /* تجاهل */ }
