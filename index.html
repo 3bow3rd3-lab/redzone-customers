@@ -153,8 +153,7 @@
         <div class="pts-sub">ادعُ صديقك: يكتب رقمك عند التسجيل فتكسب نقاطاً بعد تفعيل حسابه</div>
     </div>
 
-    <div class="pts-card" id="debtCard" style="display:none;background:linear-gradient(135deg,#7a1520,#3a0a10)"><div class="pts-sub">دينك الحالي</div><div class="pts-num"><span id="debtNum">0</span></div><div class="pts-sub">المبلغ المتبقي عليك في الصالة</div></div>
-     <div id="contact" style="display:flex;gap:8px;margin-bottom:12px">
+    <div id="contact" style="display:flex;gap:8px;margin-bottom:12px">
       <a id="waBtn" class="btn alt" style="display:none;flex:1;text-align:center;text-decoration:none" target="_blank" rel="noopener">💬 واتساب</a>
       <a id="mapBtn" class="btn alt" style="display:none;flex:1;text-align:center;text-decoration:none" target="_blank" rel="noopener">📍 موقع الصالة</a></div>
     <div class="card" id="offerCard" style="display:none;border-color:var(--red)"><h2>🔥 عرض اليوم</h2><div id="offerTxt"></div></div>
@@ -166,6 +165,7 @@
       <p class="muted">الحساب والوقت تقريبيان حتى الفاتورة النهائية.</p>
     </div>
 
+    <div class="card" id="debtCard" style="display:none;border-color:var(--red)"><div class="line"><span>💳 الدين المتبقي عليك</span><b id="debtTxt"></b></div></div>
     <h2 class="sec">الأجهزة</h2>
     <div id="devList"></div>
 
@@ -362,7 +362,7 @@ async function loadProfileAndHome(first){
     const c = await dbGet(`customers/${myPhone}`);
     if (!c){ logout(); toast('هذا الحساب محذوف، راجع الصالة'); return; }
     if (c){
-      loadHistory(); setTimeout(loadHistory, 2500); loadDebt();
+      loadHistory(); setTimeout(loadHistory, 2500);
       myName = c.name || myName;
       const pts = c.pts || 0;
       const prevPts = parseInt(localStorage.getItem(LS.pts)||'0', 10);
@@ -411,8 +411,15 @@ async function refreshExtra(){
     $('slotsTxt').textContent = taken.length ? 'محجوز: ' + taken.map(s=>`جهاز ${s.d} الساعة ${s.txt}`).join('، ') : '';
   }catch(e){ /* تجاهل */ }
 }
-async function loadDebt(){ try{ const n = Number(await dbGet(`cdebt/${myPhone}`)) || 0; $('debtCard').style.display = n > 0 ? '' : 'none'; $('debtNum').textContent = fmt(n); }catch(e){} }
+async function loadDebt(){
+  try{
+    const n = await dbGet(`mydebt/${myPhone}`);
+    $('debtCard').style.display = n > 0 ? 'block' : 'none';
+    if (n > 0) $('debtTxt').textContent = `${fmt(n)} ل.س`;
+  }catch(e){ /* تجاهل */ }
+}
 async function loadHistory(){
+  loadDebt();
   try{
     const h = Object.values(await dbGet(`history/${myPhone}`) || {}).sort((a,b)=>b.t-a.t).slice(0,30);
     const up = h.filter(x=>x.d>0); // الزيادات فقط
@@ -647,7 +654,7 @@ async function live(){
     const s = new EventSource(`${FB_DB_URL}/${path}.json?auth=${idToken}`);
     s.addEventListener('put', fn); s.addEventListener('patch', fn); return s;
   };
-  streams = [watch(`customers/${myPhone}`, ()=>loadProfileAndHome(false)), watch(`cdebt/${myPhone}`, loadDebt),
+  streams = [watch(`customers/${myPhone}`, ()=>loadProfileAndHome(false)),
     watch(`sessions/${myPhone}`, refreshSession), watch('public', refreshFree)];
 }
 // الباقي يُحدَّث دورياً حتى لا تنشغل كل الاتصالات ويعلق زر الحجز
