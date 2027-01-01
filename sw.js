@@ -1,6 +1,6 @@
 // Service Worker بسيط لتفعيل خاصية «تثبيت كتطبيق». لا يخزّن بيانات الزبون، فقط ملفات الصفحة نفسها.
-const CACHE = 'rz-club-v16';
-const SHELL = ['./', './index.html', './manifest.json', './logo.jpg'];
+const CACHE = 'rz-club-v17';
+const SHELL = ['./', './index.html', './manifest.json', './logo.jpg', './qrcode.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
