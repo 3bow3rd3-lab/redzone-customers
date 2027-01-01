@@ -266,6 +266,9 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "ph": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/)"
         }
       }
     },
@@ -322,7 +325,7 @@
       "$ph": {
         ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
         "$id": {
-          ".write": "auth != null && root.child('users').child(auth.uid).exists() && !data.exists()",
+          ".write": "auth != null && ((root.child('users').child(auth.uid).exists() && !data.exists()) || root.child('users').child(auth.uid).child('role').val() === 'manager')",
           ".validate": "newData.hasChildren(['t','d','r']) && newData.child('d').isNumber() && newData.child('r').isString()"
         }
       }
@@ -371,7 +374,7 @@
       ".read": "auth != null && root.child('users').child(auth.uid).exists()",
       "$id": {
         ".read": "auth != null && (root.child('users').child(auth.uid).exists() || !data.exists() || root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid) || (!newData.exists() && root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && (!root.child('blocked').child(newData.child('ph').val()).exists() || root.child('blocked').child(newData.child('ph').val()).val() < now) && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid))",
         ".validate": "$id.length <= 40 && newData.hasChildren(['ph','name','when','t','st'])",
         "ph": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/)"
@@ -386,7 +389,8 @@
           ".validate": "newData.isNumber()"
         },
         "st": {
-          ".validate": "newData.val() === 'wait' || (root.child('users').child(auth.uid).exists() && (newData.val() === 'ok' || newData.val() === 'no' || newData.val() === 'in' || newData.val() === 'late'))"
+          ".validate": "newData.val() === 'cx' || newData.val() === 'wait' || (root.child('users').child(auth.uid).exists() && (newData.val() === 'ok' || newData.val() === 'no' || newData.val() === 'in' || newData.val() === 'late'))",
+          ".write": "auth != null && newData.val() === 'cx' && root.child('customers').child(data.parent().child('ph').val()).child('uid').val() === auth.uid"
         },
         "$other": {
           ".validate": "false"
@@ -425,6 +429,21 @@
       "$id": {
         ".write": "auth != null && root.child('users').child(auth.uid).exists()",
         ".validate": "newData.hasChildren(['ph','n','off'])"
+      }
+    },
+    "blocked": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$ph": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
+        ".write": "auth != null && root.child('users').child(auth.uid).exists()",
+        ".validate": "newData.isNumber() && newData.val() <= now + 86400000"
+      }
+    },
+    "cdebt": {
+      "$ph": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
+        ".write": "auth != null && root.child('users').child(auth.uid).exists()",
+        ".validate": "$ph.matches(/^[0-9]{8,15}$/) && newData.isNumber() && newData.val() >= 0"
       }
     }
   }
