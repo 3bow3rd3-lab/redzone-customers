@@ -718,20 +718,24 @@ async function openGames(devNum){
   const modal = $('gamesModal'), grid = $('gamesGrid'), title = $('gamesTitle');
   title.textContent = 'الألعاب على جهاز ' + devNum;
   const raw = ALL_GAMES[String(devNum)] || '';
-  const list = raw.split(/[,،]/).map(s=>s.trim()).filter(Boolean);
+  // supports "Name|ImageUrl" entries separated by comma/newline
+  const list = raw.split(/[,،\n]/).map(s=>s.trim()).filter(Boolean).map(tok=>{
+    const parts = tok.split('|'); const name = (parts[0]||'').trim(); const img = (parts[1]||'').trim();
+    return { name, img };
+  }).filter(g=>g.name);
   if (!list.length){ grid.innerHTML = '<div class="game-card" style="grid-column:1/-1;padding:20px;text-align:center;color:#8B93A7">لا توجد ألعاب محددة لهذا الجهاز</div>'; modal.classList.remove('hidden'); return; }
-  grid.innerHTML = list.map(g=>`<div class="game-card"><div style="aspect-ratio:3/4;background:#0a0f1e;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:28px">🎮</div><div class="gn">${esc(g)}</div></div>`).join('');
+  grid.innerHTML = list.map(g=>`<div class="game-card"><div style="aspect-ratio:3/4;background:#0a0f1e;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:28px">🎮</div><div class="gn">${esc(g.name)}</div></div>`).join('');
   modal.classList.remove('hidden');
   $('gamesModal').onclick = function(e){ if (e.target === modal) closeGames(); };
   window.addEventListener('keydown', function k(e){ if (e.key==='Escape' && !modal.classList.contains('hidden')){ closeGames(); window.removeEventListener('keydown', k); } });
   // load covers async
   await Promise.all(list.map(async (g,i)=>{
-    const url = await gameCover(g);
+    const url = g.img || await gameCover(g.name);
     const card = grid.children[i];
     if (!card) return;
     if (url){
       const img = document.createElement('img');
-      img.src = url; img.alt = g; img.loading='lazy';
+      img.src = url; img.alt = g.name; img.loading='lazy';
       const ph = card.querySelector('div');
       if (ph) ph.replaceWith(img);
     }
