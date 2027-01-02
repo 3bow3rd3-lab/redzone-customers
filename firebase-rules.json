@@ -46,6 +46,9 @@
       },
       "maint": {
         ".validate": "newData.isString() && newData.val().matches(/^[01]{0,40}$/)"
+      },
+      "games": {
+        ".validate": "newData.isString() && newData.val().length <= 3000"
       }
     },
     "loginmap": {
@@ -266,9 +269,6 @@
         },
         "$other": {
           ".validate": "false"
-        },
-        "ph": {
-          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/)"
         }
       }
     },
@@ -317,7 +317,7 @@
     "slots": {
       ".read": "auth != null",
       "$k": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (newData.exists() && (!data.exists() || data.val() < now - 72000000)) || (!newData.exists() && root.child('slotu').child($k).val() === auth.uid))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (newData.exists() && (!data.exists() || data.val() < now - 72000000) && root.child('customers').child(newData.parent().parent().child('slotu').child($k).val()).child('uid').val() === auth.uid && root.child('customers').child(newData.parent().parent().child('slotu').child($k).val()).child('active').val() === true && newData.parent().parent().child('lastbook').child(newData.parent().parent().child('slotu').child($k).val()).child('t').val() === now) || (!newData.exists() && root.child('customers').child(root.child('slotu').child($k).val()).child('uid').val() === auth.uid))",
         ".validate": "newData.isNumber() && newData.val() <= now + 600000 && $k.matches(/^[0-9]{1,2}_[0-9]{4}$/)"
       }
     },
@@ -374,7 +374,7 @@
       ".read": "auth != null && root.child('users').child(auth.uid).exists()",
       "$id": {
         ".read": "auth != null && (root.child('users').child(auth.uid).exists() || !data.exists() || root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && (!root.child('blocked').child(newData.child('ph').val()).exists() || root.child('blocked').child(newData.child('ph').val()).val() < now) && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('users').child(auth.uid).exists() && newData.exists()) || (!data.exists() && newData.parent().parent().child('lastbook').child(newData.child('ph').val()).child('id').val() === $id && newData.parent().parent().child('lastbook').child(newData.child('ph').val()).child('t').val() === now && root.child('customers').child(newData.child('ph').val()).child('active').val() === true && (!root.child('blocked').child(newData.child('ph').val()).exists() || root.child('blocked').child(newData.child('ph').val()).val() < now) && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid))",
         ".validate": "$id.length <= 40 && newData.hasChildren(['ph','name','when','t','st'])",
         "ph": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,15}$/)"
@@ -420,7 +420,7 @@
     },
     "slotu": {
       "$k": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!newData.exists() && data.val() === auth.uid) || (newData.val() === auth.uid && (!root.child('slots').child($k).exists() || root.child('slots').child($k).val() < now - 72000000)))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!newData.exists() && root.child('customers').child(data.val()).child('uid').val() === auth.uid) || (newData.exists() && root.child('customers').child(newData.val()).child('uid').val() === auth.uid && root.child('customers').child(newData.val()).child('active').val() === true && (!root.child('slots').child($k).exists() || root.child('slots').child($k).val() < now - 72000000)))",
         ".validate": "newData.isString()"
       }
     },
@@ -439,11 +439,50 @@
         ".validate": "newData.isNumber() && newData.val() <= now + 86400000"
       }
     },
-    "cdebt": {
+    "dlink": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$id": {
+        ".write": "auth != null && root.child('users').child(auth.uid).exists()",
+        ".validate": "newData.hasChildren(['ph','pend','due'])"
+      }
+    },
+    "mydebt": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
       "$ph": {
         ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
         ".write": "auth != null && root.child('users').child(auth.uid).exists()",
-        ".validate": "$ph.matches(/^[0-9]{8,15}$/) && newData.isNumber() && newData.val() >= 0"
+        ".validate": "newData.isNumber() && newData.val() > 0"
+      }
+    },
+    "req": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$id": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child(data.child('ph').val()).child('uid').val() === auth.uid)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!data.exists() && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid && root.child('sessions').child(newData.child('ph').val()).exists() && root.child('customers').child(newData.child('ph').val()).child('active').val() === true))",
+        ".validate": "newData.hasChildren(['ph','k','v','t','st']) && (newData.child('k').val() === 'drink' || newData.child('k').val() === 'ext') && newData.child('v').isString() && newData.child('v').val().length <= 60 && newData.child('t').isNumber() && (root.child('users').child(auth.uid).exists() || newData.child('st').val() === 'wait')"
+      }
+    },
+    "wait": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$ph": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).exists() || (!newData.exists() && root.child('customers').child($ph).child('uid').val() === auth.uid) || (root.child('customers').child($ph).child('uid').val() === auth.uid && root.child('customers').child($ph).child('active').val() === true))",
+        ".validate": "newData.hasChildren(['name','t']) && newData.child('name').val().length <= 60"
+      }
+    },
+    "rate": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'manager'",
+      "$id": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (!data.exists() && root.child('customers').child(newData.child('ph').val()).child('uid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['ph','stars','t']) && newData.child('stars').isNumber() && newData.child('stars').val() >= 1 && newData.child('stars').val() <= 5 && (!newData.child('note').exists() || newData.child('note').val().length <= 200)"
+      }
+    },
+    "lastbook": {
+      ".read": "auth != null && root.child('users').child(auth.uid).exists()",
+      "$ph": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).exists() || root.child('customers').child($ph).child('uid').val() === auth.uid)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'manager' || (root.child('customers').child($ph).child('uid').val() === auth.uid && root.child('customers').child($ph).child('active').val() === true && (!data.exists() || (data.child('t').val() < now - 180000))))",
+        ".validate": "newData.hasChildren(['id','t']) && newData.child('t').val() === now && newData.parent().parent().child('bookings').child(newData.child('id').val()).child('ph').val() === $ph"
       }
     }
   }

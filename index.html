@@ -31,6 +31,13 @@
   const FB_API_KEY = "AIzaSyCNpKPfDRPW3VpP-x7yf_e-JOIMS5rgoco";
   const FB_DB_URL   = "https://redzone-955ac-default-rtdb.firebaseio.com";
   const EMAIL_DOMAIN = "@cust.redzone-club.app"; // لاحقة وهمية لتحويل رقم الهاتف إلى بريد لتسجيل الدخول
+  // صور أغلفة الألعاب: أضف رابط الصورة لكل لعبة (اختياري). تُفتح من الإنترنت.
+  const GAME_IMG = {
+    "PES 27": "",
+    "نينتندو": ""
+  };
+  // عندما يكون الحقل فارغاً يحاول الموقع الحصول على الغلاف من iTunes Search API (مجاني بلا مفتاح)
+  const USE_ITUNES = true;
 </script>
 <style>
   :root{
@@ -92,10 +99,21 @@
   #shopBox .hrs{font-size:14px;color:#b9c6d3;margin-top:4px}
   .sec{font-size:18px;margin:16px 4px 10px}
   #devList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-  .dev{background:linear-gradient(160deg,#151e36,#0d1322);border-radius:22px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:6px;border-bottom:4px solid currentColor}
-  .dev b{color:#f4f6fb;font-size:16px}
-  .dev span{font-size:13px;border:1px solid currentColor;border-radius:99px;padding:2px 14px}
+  .dev{background:linear-gradient(160deg,#151e36,#0d1322);border-radius:22px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid #ffffff10;border-bottom:4px solid currentColor;position:relative;transition:transform .18s,box-shadow .18s}
+  .dev:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0005}
+  .dev b{color:#f4f6fb;font-size:16px;font-weight:700}
+  .dev span{font-size:12px;border:1px solid currentColor;border-radius:99px;padding:2px 14px;font-weight:600}
   .dev.free{color:#34d399}.dev.busy{color:#ff5266}.dev.fix{color:#fbbf24}
+  .dev .games-hint{color:#9aa4b8;font-size:11px;margin-top:4px;text-align:center;opacity:.85}
+  .dev{cursor:pointer}
+  .games-modal{position:fixed;inset:0;z-index:60;background:rgba(5,8,18,.85);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;padding:0}
+  .games-sheet{width:100%;max-width:520px;background:linear-gradient(180deg,#151e36,#0b1020);border-radius:24px 24px 0 0;padding:18px 16px 24px;max-height:88vh;overflow:auto;border:1px solid #ffffff14;border-bottom:0}
+  .games-sheet h3{margin:0 0 12px;font-size:17px}
+  .games-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .game-card{background:#0d1322;border:1px solid #ffffff10;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .game-card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#0a0f1e}
+  .game-card .gn{padding:6px 8px;font-size:12px;font-weight:600;text-align:center;line-height:1.3}
+  .game-card .gn-empty{color:#6b7280;font-style:italic}
   details.card{padding:8px}
   details.card summary{border:0}
 </style>
@@ -221,6 +239,13 @@
   </div>
 </div>
 
+<div id="gamesModal" class="games-modal hidden">
+  <div class="games-sheet">
+    <div class="line" style="margin-bottom:10px"><h3 id="gamesTitle">الألعاب</h3><button class="btn alt" style="width:auto;margin:0;padding:8px 14px" onclick="closeGames()">إغلاق</button></div>
+    <div id="gamesGrid" class="games-grid"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
 <script>
@@ -235,6 +260,8 @@
 const LS = { tok:'rz_tok', ref:'rz_ref', exp:'rz_exp', phone:'rz_phone', name:'rz_name', pts:'rz_pts' };
 let idToken=null, refreshToken=null, tokExp=0, myPhone=null, myName='';
 let bookWhen='now';
+let ALL_GAMES={};
+let GAME_IMG_CACHE={};
 
 
 function $(id){ return document.getElementById(id); }
@@ -534,8 +561,14 @@ async function refreshFree(){
       if (navigator.vibrate) navigator.vibrate([300,150,300]);
       if (window.Notification && Notification.permission==='granted') navigator.serviceWorker.ready.then(r=>r.showNotification('Red Zone Club',{body:msg,icon:'rz-192.png'}));
     }
-    let games = {}; try{ games = JSON.parse(p.games || '{}'); }catch(e){}
-    $('devList').innerHTML = devs.map((d,i)=>`<div class="dev ${d==='m'?'fix':d==='1'?'busy':'free'}">${PAD}<b>جهاز ${i+1}</b><span>${stName(d)}</span>${games[i+1]?`<small style="color:#9aa4b8;text-align:center">🎮 ${esc(games[i+1])}</small>`:''}</div>`).join('');
+    let games = {}; try{
+      let raw = p.games;
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch(e){} }
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch(e){} }
+      games = (raw && typeof raw === 'object') ? raw : {};
+    }catch(e){}
+    ALL_GAMES = games;
+    $('devList').innerHTML = devs.map((d,i)=>`<div class="dev ${d==='m'?'fix':d==='1'?'busy':'free'}" onclick="openGames(${i+1})">${PAD}<b>جهاز ${i+1}</b><span>${stName(d)}</span><span class="games-hint">اضغط لترى الألعاب</span></div>`).join('');
     const ds = $('drinkSel'), was = ds.value;
     let mn = []; try{ mn = JSON.parse(p.menu || '[]'); }catch(e){}
     ds.innerHTML = mn.map(m=>`<option value="${esc(m.n)}">${esc(m.n)} · ${fmt(m.p)} ل.س</option>`).join('');
@@ -628,6 +661,44 @@ async function refreshSession(){
 }
 function hms(s){ s=Math.max(0,s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), c=Math.floor(s%60);
   return (h>0? h+':':'') + String(m).padStart(2,'0')+':'+String(c).padStart(2,'0'); }
+
+async function gameCover(name){
+  if (GAME_IMG_CACHE[name]!==undefined) return GAME_IMG_CACHE[name];
+  if (GAME_IMG[name]) { GAME_IMG_CACHE[name]=GAME_IMG[name]; return GAME_IMG[name]; }
+  if (!USE_ITUNES) { GAME_IMG_CACHE[name]=''; return ''; }
+  try{
+    const r = await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(name)+'&entity=software&limit=1');
+    const j = await r.json();
+    const url = j.results && j.results[0] ? j.results[0].artworkUrl100 || j.results[0].artworkUrl60 : '';
+    GAME_IMG_CACHE[name] = url || '';
+    return GAME_IMG_CACHE[name];
+  }catch(e){ GAME_IMG_CACHE[name]=''; return ''; }
+}
+
+async function openGames(devNum){
+  const modal = $('gamesModal'), grid = $('gamesGrid'), title = $('gamesTitle');
+  title.textContent = 'الألعاب على جهاز ' + devNum;
+  const raw = ALL_GAMES[String(devNum)] || '';
+  const list = raw.split(/[,،]/).map(s=>s.trim()).filter(Boolean);
+  if (!list.length){ grid.innerHTML = '<div class="game-card" style="grid-column:1/-1;padding:20px;text-align:center;color:#8B93A7">لا توجد ألعاب محددة لهذا الجهاز</div>'; modal.classList.remove('hidden'); return; }
+  grid.innerHTML = list.map(g=>`<div class="game-card"><div style="aspect-ratio:3/4;background:#0a0f1e;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:28px">🎮</div><div class="gn">${esc(g)}</div></div>`).join('');
+  modal.classList.remove('hidden');
+  $('gamesModal').onclick = function(e){ if (e.target === modal) closeGames(); };
+  window.addEventListener('keydown', function k(e){ if (e.key==='Escape' && !modal.classList.contains('hidden')){ closeGames(); window.removeEventListener('keydown', k); } });
+  // load covers async
+  await Promise.all(list.map(async (g,i)=>{
+    const url = await gameCover(g);
+    const card = grid.children[i];
+    if (!card) return;
+    if (url){
+      const img = document.createElement('img');
+      img.src = url; img.alt = g; img.loading='lazy';
+      const ph = card.querySelector('div');
+      if (ph) ph.replaceWith(img);
+    }
+  }));
+}
+function closeGames(){ $('gamesModal').classList.add('hidden'); }
 
 /* ---------------- الحجز ---------------- */
 function setWhen(w){ bookWhen=w; ['now','30m','1h'].forEach(k=>$('w-'+k).classList.toggle('on', k===w)); }
