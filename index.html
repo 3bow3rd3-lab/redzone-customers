@@ -668,30 +668,38 @@ function hms(s){ s=Math.max(0,s); const h=Math.floor(s/3600), m=Math.floor(s%360
 async function gameCover(name){
   if (GAME_IMG_CACHE[name]!==undefined) return GAME_IMG_CACHE[name];
   if (GAME_IMG[name]) { GAME_IMG_CACHE[name]=GAME_IMG[name]; return GAME_IMG[name]; }
-  // 1) Steam store search — good for PC/PS4 multiplatform games, returns header image
+  // 0) Google Custom Search (if user provided an API key) — best matching
+  if (GOOGLE_IMG_KEY){
+    try{
+      const cx = GOOGLE_IMG_ENGINE;
+      const r = await fetch('https://www.googleapis.com/customsearch/v1?key='+GOOGLE_IMG_KEY+'&cx='+cx+'&q='+encodeURIComponent(name+' PlayStation 4 game cover')+'&searchType=image&num=1');
+      const j = await r.json();
+      const url = j.items && j.items[0] ? j.items[0].link : '';
+      if (url){ GAME_IMG_CACHE[name]=url; return url; }
+    }catch(e){}
+  }
+  // 1) Wikipedia opensearch — exact title match first (best for PS4 exclusives)
   try{
-    const r = await fetch('https://store.steampowered.com/api/storesearch/?term='+encodeURIComponent(name)+'&l=english&cc=US');
+    const r = await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&search='+encodeURIComponent(name)+'&limit=5&namespace=0&format=json&origin=*');
     const j = await r.json();
-    const item = j.items && j.items[0];
-    if (item && item.tiny_image){
-      const url = item.tiny_image.replace(/\/capsule_sm_120/, '/header').replace(/92x43/, '616x353');
-      GAME_IMG_CACHE[name]=url; return url;
-    }
-  }catch(e){}
-  // 2) Wikipedia — search with PS4/PlayStation context, prefer exact title
-  try{
-    const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(name+' PlayStation 4 video game')+'&format=json&origin=*');
-    const j = await r.json();
-    const hits = j.query && j.query.search ? j.query.search : [];
-    // prefer a hit whose title contains the game name
-    const hit = hits.find(h => h.title.toLowerCase().includes(name.toLowerCase().split(' ')[0])) || hits[0];
-    const title = hit ? hit.title : '';
+    const titles = (j && j[1]) ? j[1] : [];
+    const title = titles.find(t => t.toLowerCase() === name.toLowerCase()) || titles[0];
     if (title){
       const r2 = await fetch('https://en.wikipedia.org/w/api.php?action=query&titles='+encodeURIComponent(title)+'&prop=pageimages&pithumbsize=600&format=json&origin=*');
       const j2 = await r2.json();
       const pages = j2.query && j2.query.pages ? Object.values(j2.query.pages) : [];
       const src = pages[0] && pages[0].thumbnail ? pages[0].thumbnail.source : '';
       if (src){ GAME_IMG_CACHE[name]=src; return src; }
+    }
+  }catch(e){}
+  // 2) Steam store search — good for multiplatform games
+  try{
+    const r = await fetch('https://store.steampowered.com/api/storesearch/?term='+encodeURIComponent(name)+'&l=english&cc=US');
+    const j = await r.json();
+    const item = j.items && j.items[0];
+    if (item && item.tiny_image){
+      const url = item.tiny_image.replace(/capsule_sm_120/, 'header').replace(/92x43/, '616x353');
+      GAME_IMG_CACHE[name]=url; return url;
     }
   }catch(e){}
   // 3) iTunes fallback (iOS apps)
@@ -714,7 +722,6 @@ async function openGames(devNum){
   if (!list.length){ grid.innerHTML = '<div class="game-card" style="grid-column:1/-1;padding:20px;text-align:center;color:#8B93A7">لا توجد ألعاب محددة لهذا الجهاز</div>'; modal.classList.remove('hidden'); return; }
   grid.innerHTML = list.map(g=>`<div class="game-card"><div style="aspect-ratio:3/4;background:#0a0f1e;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:28px">🎮</div><div class="gn">${esc(g)}</div></div>`).join('');
   modal.classList.remove('hidden');
-  document.body.style.overflow='hidden';
   $('gamesModal').onclick = function(e){ if (e.target === modal) closeGames(); };
   window.addEventListener('keydown', function k(e){ if (e.key==='Escape' && !modal.classList.contains('hidden')){ closeGames(); window.removeEventListener('keydown', k); } });
   // load covers async
@@ -730,7 +737,7 @@ async function openGames(devNum){
     }
   }));
 }
-function closeGames(){ $('gamesModal').classList.add('hidden'); }
+function closeGames(){ $('gamesModal').classList.add('hidden'); document.body.style.overflow=''; }
 
 /* ---------------- الحجز ---------------- */
 function setWhen(w){ bookWhen=w; ['now','30m','1h'].forEach(k=>$('w-'+k).classList.toggle('on', k===w)); }
